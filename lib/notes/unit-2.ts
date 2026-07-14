@@ -1,0 +1,477 @@
+import type { TopicNoteMap } from "./types";
+
+export const unitTwoNotes: TopicNoteMap = {
+  "data-link-layer": {
+    definition: "The Data Link layer provides node-to-node delivery across one link by organizing bits into frames, identifying local interfaces, controlling access to shared media, and detecting transmission errors.",
+    overview: [
+      "The Network layer treats a path as a sequence of links. On each link, the Data Link layer creates a frame suitable for that specific technology. Routers remove the incoming frame and construct a different frame for the next hop.",
+      "IEEE LAN standards divide link functions into Logical Link Control and Media Access Control. The MAC sublayer handles hardware addressing and access to the medium, while framing and error detection protect the local transfer.",
+    ],
+    concepts: [
+      { title: "Framing", body: "A header and trailer mark a data unit, identify local endpoints, carry control fields, and separate one transmission from the next." },
+      { title: "Physical addressing", body: "Link-layer addresses identify interfaces within a local broadcast domain. Ethernet uses 48-bit MAC addresses." },
+      { title: "Media access", body: "When multiple stations share a channel, rules such as contention, token control, or scheduled access decide who may transmit." },
+      { title: "Error and flow handling", body: "Frame check sequences detect corruption. Some link protocols also acknowledge frames, retransmit, or regulate the sender." },
+    ],
+    working: [
+      "The layer receives an IP packet or other network-layer payload.",
+      "It determines the next-hop link address and constructs a frame header.",
+      "A frame check value is calculated and appended as a trailer.",
+      "The MAC procedure obtains permission to use the medium and transmits the frame.",
+      "The receiver validates the frame, removes link control fields, and passes the payload upward.",
+    ],
+    diagram: ["Network packet", "Frame header", "Payload", "FCS trailer", "Physical link", "Peer link layer"],
+    diagramCaption: "A link-layer frame carries one network-layer packet across one local hop.",
+    example: { title: "Ethernet forwarding", body: "A host sends an IP packet to its default gateway. ARP supplies the gateway MAC address, Ethernet adds source and destination MAC fields plus an FCS, and the switch forwards the frame toward the router." },
+    table: { headers: ["Function", "Purpose", "Ethernet example"], rows: [["Framing", "Define local data unit", "Ethernet II frame"], ["Addressing", "Identify local interfaces", "48-bit MAC"], ["Access", "Control transmission opportunity", "Switched full duplex"], ["Error detection", "Reject corrupted frames", "CRC-32 FCS"]] },
+    important: ["Link-layer delivery is hop by hop, not end to end.", "MAC addresses normally have local forwarding significance.", "A switch forwards frames without decrementing the IP TTL.", "Ethernet detects errors but does not retransmit them at the MAC layer.", "Maximum transmission unit limits the network-layer payload in one frame.", "Broadcast frames are delivered throughout the local broadcast domain."],
+    questions: [
+      { question: "Why does the frame header change at every router?", answer: "Each link can use different technology and local addresses. A router removes the incoming link frame, retains the network-layer packet, and builds a new frame addressed to the next hop." },
+      { question: "What is the difference between an IP address and a MAC address?", answer: "An IP address supports logical routing across networks. A MAC address identifies a local interface for delivery within one link-layer domain." },
+      { question: "Which errors can the Data Link layer detect?", answer: "It can detect many bit corruptions in the received frame using parity, checksum, or CRC. It cannot determine that an entire unacknowledged frame disappeared unless the protocol adds sequencing and acknowledgements." },
+    ],
+    summary: "The Data Link layer turns a raw link into a framed local-delivery service. It adds local addressing, media-access rules, error detection, and technology-specific control around each network-layer packet.",
+  },
+
+  framing: {
+    definition: "Framing divides a continuous bit stream into identifiable link-layer data units by adding boundaries, addresses, control information, and an error-check trailer.",
+    overview: [
+      "Without framing, a receiver cannot know where one message ends and the next begins. A framing method must preserve transparency: data that resembles a boundary marker must not be mistaken for control information.",
+      "Fixed-length framing infers boundaries from a constant size. Variable-length protocols use a length field, special byte patterns, special bit patterns, or physical-layer coding violations. Ethernet combines a known header structure with a length or type interpretation and physical signaling rules.",
+    ],
+    concepts: [
+      { title: "Character count", body: "A header field states the number of bytes in the frame. Corruption of the count can cause loss of synchronization." },
+      { title: "Byte stuffing", body: "Special flag bytes mark boundaries. An escape byte is inserted before a flag or escape value appearing inside the payload." },
+      { title: "Bit stuffing", body: "A flag bit pattern marks boundaries. The sender inserts a zero after a defined run of ones in data, and the receiver removes it." },
+      { title: "Length and MTU", body: "A frame length is checked against protocol limits. The MTU is the largest upper-layer payload that one frame can carry." },
+    ],
+    working: ["The sender accepts a network-layer packet.", "Header fields and a boundary method are selected.", "Payload bytes or bits are stuffed when they match reserved patterns.", "An error-detection value is calculated over defined frame fields.", "The receiver finds the boundary, verifies length and FCS, reverses stuffing, and extracts the payload."],
+    diagram: ["Start delimiter", "Header", "Payload", "Stuffed data", "FCS", "End delimiter"],
+    diagramCaption: "A frame combines boundaries and control fields with a transparent payload and integrity check.",
+    example: { title: "Bit stuffing around an HDLC flag", body: "HDLC uses 01111110 as a flag. After five consecutive 1 bits in frame data, the sender inserts a 0. The receiver removes that 0, preventing payload data from forming the flag sequence.", code: "Flag: 01111110\nData before:  01111110\nData stuffed: 011111010\nReceiver removes the 0 after five 1s" },
+    table: { headers: ["Method", "Boundary source", "Main issue"], rows: [["Fixed length", "Known frame size", "Padding and inflexibility"], ["Length field", "Header count", "Count corruption"], ["Byte stuffing", "Flag byte", "Escape overhead"], ["Bit stuffing", "Flag pattern", "Bit-processing overhead"]] },
+    important: ["Framing is a Data Link responsibility.", "Stuffing provides data transparency.", "The receiver must recover synchronization after malformed input.", "MTU excludes some link headers but includes the network-layer packet.", "Jumbo frames are non-default larger Ethernet frames and require path support.", "A runt or giant frame violates expected Ethernet size limits."],
+    questions: [
+      { question: "Why is stuffing required?", answer: "A delimiter pattern can naturally appear in user data. Stuffing transforms that occurrence so only genuine control delimiters remain visible to the receiver." },
+      { question: "How do byte stuffing and bit stuffing differ?", answer: "Byte stuffing escapes reserved byte values and suits byte-oriented protocols. Bit stuffing inserts bits after defined patterns and operates independently of byte boundaries." },
+      { question: "What is the MTU?", answer: "The maximum transmission unit is the largest network-layer payload accepted in one link-layer frame. Packets larger than the path can carry require fragmentation or a smaller sending size." },
+    ],
+    summary: "Framing creates reliable boundaries around local transmissions. Length fields, delimiters, stuffing, and FCS processing let the receiver locate frames, preserve arbitrary payload data, and reject corruption.",
+  },
+
+  "error-detection": {
+    definition: "Error detection adds structured redundancy so a receiver can determine that transmitted bits were altered by noise, interference, synchronization loss, or other channel impairments.",
+    overview: [
+      "An error-detection code maps data into a larger valid codeword space. The receiver recomputes or checks the redundant part. A received pattern outside the expected relationship indicates corruption, although no finite check detects every possible error pattern.",
+      "Single-bit errors change one position. Burst errors affect a span of positions and are common on real links. Parity is simple, checksums are efficient in software, and cyclic redundancy checks provide strong detection of burst errors.",
+    ],
+    concepts: [
+      { title: "Redundancy", body: "Extra check bits do not carry new application information; they restrict which transmitted patterns are valid." },
+      { title: "Hamming distance", body: "The number of differing bit positions between codewords determines how many errors a code can detect or correct." },
+      { title: "Detection vs correction", body: "Detection reports corruption. Correction identifies the original data, requiring more redundancy or retransmission information." },
+      { title: "Residual error", body: "An undetected error occurs when corruption transforms one valid protected pattern into another pattern that passes the check." },
+    ],
+    working: ["The sender calculates redundant check bits from the data.", "Data and check bits form a protected codeword or frame.", "The channel may change one or more bits.", "The receiver performs the same relation or divides by the same generator.", "A mismatch causes the frame or packet to be discarded or retransmitted."],
+    diagram: ["Original data", "Check generator", "Protected frame", "Noisy channel", "Verifier", "Accept / reject"],
+    diagramCaption: "The receiver validates redundant information generated from the original data.",
+    example: { title: "Even parity", body: "For data 1011001, four bits are 1, so the even-parity bit is 0. If one transmitted bit flips, the receiver counts an odd number of 1 bits and detects an error. Two changed bits may preserve even parity and remain undetected." },
+    table: { headers: ["Method", "Strength", "Common use"], rows: [["Parity", "Detects any odd number of bit errors", "Simple links and memory"], ["Two-dimensional parity", "Improves burst detection", "Educational and legacy systems"], ["Checksum", "Good general corruption detection", "IP, TCP, UDP"], ["CRC", "Strong burst-error detection", "Ethernet and storage"]] },
+    important: ["Error detection does not prove that data is authentic.", "A cryptographic MAC is needed when an attacker may deliberately modify data.", "The undetected-error probability depends on the code and error pattern.", "ARQ combines detection with feedback and retransmission.", "Forward error correction adds enough redundancy for correction without retransmission.", "Checks are normally calculated over precisely specified fields."],
+    questions: [
+      { question: "Why can parity miss errors?", answer: "Parity records only whether the number of 1 bits is odd or even. Any even number of bit flips preserves that parity and can pass the check." },
+      { question: "How does error correction differ from retransmission?", answer: "Forward error correction reconstructs damaged data from redundant coding at the receiver. Retransmission asks the sender to send the data again after an error or timeout." },
+      { question: "Does a successful CRC guarantee correct data?", answer: "No. It makes accidental undetected corruption very unlikely for the protected error patterns, but some patterns produce the same remainder, and CRC is not designed to resist intentional manipulation." },
+    ],
+    summary: "Error-detection codes add redundancy that exposes likely corruption. Parity, checksums, and CRC provide different cost and detection properties, while reliable protocols decide whether to discard, retransmit, or correct damaged data.",
+  },
+
+  crc: {
+    definition: "A cyclic redundancy check treats a bit sequence as a polynomial over GF(2) and appends a remainder that allows the receiver to detect single-bit and many burst-error patterns efficiently.",
+    overview: [
+      "CRC arithmetic uses modulo-2 addition and subtraction, both equivalent to XOR without carries or borrows. A generator polynomial of degree r produces an r-bit remainder. The sender appends this remainder so the transmitted polynomial is divisible by the generator.",
+      "The receiver divides the received sequence by the same generator. A nonzero remainder indicates corruption. Generator selection determines detection strength; deployed standards specify both the polynomial and details such as initial state and bit ordering.",
+    ],
+    concepts: [
+      { title: "Generator polynomial", body: "A shared polynomial G(x) defines the divisor. Its highest and lowest coefficients are normally 1." },
+      { title: "Modulo-2 division", body: "Long division uses XOR whenever the current leading bit is 1. There is no carry propagation." },
+      { title: "Frame check sequence", body: "The r-bit remainder appended to the frame is commonly called the FCS." },
+      { title: "Detection capability", body: "A well-chosen CRC detects all single-bit errors, many multiple-bit errors, and all bursts shorter than or equal to its degree." },
+    ],
+    working: ["Append r zero bits to the data, where r is the generator degree.", "Divide the extended data by the generator using XOR arithmetic.", "Replace the appended zeros with the r-bit remainder.", "Transmit the resulting codeword.", "The receiver divides the codeword by the same generator and accepts only when the expected remainder condition is met."],
+    diagram: ["Data D", "Append r zeros", "Divide by G", "Remainder R", "Transmit D‖R", "Receiver division"],
+    diagramCaption: "CRC appends the modulo-2 division remainder of the data polynomial.",
+    example: { title: "Small CRC calculation", body: "For data 1101 and generator 1011, three zeros are appended because the generator degree is 3. Modulo-2 division produces a three-bit remainder that replaces those zeros. The complete codeword is divisible by 1011.", code: "Data:      1101\nGenerator: 1011  (degree 3)\nExtended:  1101000\nDivision:  XOR-based long division\nTransmit:  data + 3-bit remainder" },
+    table: { headers: ["Property", "Meaning"], rows: [["Degree r", "Number of CRC bits appended"], ["GF(2)", "Coefficients and arithmetic use 0 and 1"], ["Nonzero remainder", "Detected corruption"], ["CRC-32", "32-bit family used by Ethernet and other systems"]] },
+    important: ["CRC is computed with XOR, not ordinary integer division.", "The remainder has fewer bits than the generator.", "Ethernet uses a 32-bit FCS.", "CRC detects errors but does not locate or repair them.", "Polynomial notation and transmitted bit order must follow the protocol specification.", "CRC is not a cryptographic integrity mechanism."],
+    questions: [
+      { question: "Why are zeros appended before CRC division?", answer: "They reserve r positions for the remainder and multiply the data polynomial by x^r. The remainder is then chosen so the final transmitted polynomial is divisible by the generator." },
+      { question: "Why is XOR used in CRC?", answer: "CRC coefficients belong to GF(2). Addition and subtraction modulo 2 have the same truth table as XOR and do not generate carries or borrows." },
+      { question: "What determines CRC quality?", answer: "The generator polynomial determines which error polynomials are divisible by it and therefore undetected. Standard polynomials are selected for strong detection across expected frame lengths and error patterns." },
+    ],
+    summary: "CRC uses polynomial division over GF(2) to create a compact frame check sequence. Its efficient hardware implementation and strong burst detection make it a standard link-layer integrity check.",
+  },
+
+  checksum: {
+    definition: "A checksum is a compact value derived from blocks of data and transmitted so the receiver can recompute the same operation and detect many accidental changes.",
+    overview: [
+      "Internet checksums divide data into fixed-size words, add them with one's-complement arithmetic, and complement the final sum. The receiver includes the checksum in the calculation and expects a defined all-ones result.",
+      "Checksums are inexpensive in software and work across arbitrary packet content, but their algebra is weaker than a well-designed CRC for many burst patterns. IPv4 protects only its header; TCP and UDP include a pseudo-header and transport data.",
+    ],
+    concepts: [
+      { title: "One's-complement addition", body: "Words are added, and any carry beyond the word width is wrapped around and added back into the low bits." },
+      { title: "Complement", body: "After summing, every bit is inverted to form the transmitted checksum." },
+      { title: "Pseudo-header", body: "TCP and UDP include selected IP fields such as addresses and protocol number in their checksum calculation without transmitting them inside the transport header." },
+      { title: "Incremental update", body: "Routers can update the IPv4 header checksum efficiently when a small header field such as TTL changes." },
+    ],
+    working: ["Set the checksum field to zero for calculation.", "Split the protected data into 16-bit words and pad when specified.", "Add words using one's-complement addition with end-around carry.", "Complement the result and store it in the checksum field.", "The receiver recomputes the sum and rejects data when the expected result is absent."],
+    diagram: ["16-bit words", "One's-complement sum", "End-around carry", "Bit complement", "Checksum field", "Receiver verification"],
+    diagramCaption: "The Internet checksum combines 16-bit words using one's-complement arithmetic.",
+    example: { title: "IPv4 header checksum", body: "Each router decrements the IPv4 TTL. Because the protected header changed, the router updates the header checksum before forwarding. Payload corruption is outside the IPv4 header checksum and is handled by upper or lower layers." },
+    table: { headers: ["Protocol", "Protected data", "Observation"], rows: [["IPv4", "IPv4 header only", "Recomputed at routers"], ["TCP", "Pseudo-header, TCP header, data", "Mandatory"], ["UDP/IPv4", "Pseudo-header, UDP header, data", "Zero historically means unused"], ["UDP/IPv6", "Pseudo-header, UDP header, data", "Normally mandatory"]] },
+    important: ["Checksum and CRC use different arithmetic and have different detection strength.", "A transport checksum helps detect delivery to the wrong address through its pseudo-header.", "Checksum offload may make packet captures appear to contain invalid outgoing checksums before hardware fills them.", "Checksums detect accidental corruption, not malicious modification.", "The checksum field is included according to protocol-specific rules.", "Endianness and odd-length padding must match the specification."],
+    questions: [
+      { question: "Why does TCP use a pseudo-header?", answer: "It protects important network-layer context, including source and destination addresses and protocol number. This helps detect misdelivery even though those fields are not physically part of the TCP segment." },
+      { question: "Why does IPv6 not have a header checksum?", answer: "Removing it reduces per-router processing because hop-by-hop fields change. Link-layer checks and transport checksums still protect transmission and end-to-end data." },
+      { question: "Is a checksum stronger than CRC?", answer: "Usually not for structured burst errors. Checksums are convenient in software, while CRC polynomials are selected for stronger error-detection properties on frames." },
+    ],
+    summary: "Checksums provide efficient software-based corruption detection. Internet protocols use one's-complement addition, with transport pseudo-headers extending protection to critical addressing context.",
+  },
+
+  "flow-control": {
+    definition: "Flow control regulates the amount or rate of data sent so a fast sender does not exceed the receiving system's buffering and processing capacity.",
+    overview: [
+      "A communication link can deliver data faster than a receiver can consume it. Without control, receive buffers overflow and frames or segments are discarded. Flow control uses feedback, permissions, credits, or windows to limit outstanding data.",
+      "Stop-and-wait allows one frame before an acknowledgement, which is simple but inefficient on long-delay links. Sliding-window protocols permit several frames in flight and keep the channel busy while retaining a bound based on receiver capacity.",
+    ],
+    concepts: [
+      { title: "Stop-and-wait", body: "The sender transmits one frame and waits for acknowledgement before continuing." },
+      { title: "Feedback", body: "The receiver advertises readiness, credits, or a window representing available buffer space." },
+      { title: "Outstanding data", body: "Sent but unacknowledged data consumes sender state and may occupy receiver reassembly buffers." },
+      { title: "Backpressure", body: "Congestion or limited capacity is signaled upstream so earlier stages reduce their sending rate." },
+    ],
+    working: ["The receiver allocates buffer space and communicates a limit.", "The sender transmits only while outstanding data remains within that limit.", "The receiver processes data and returns acknowledgements or updated credit.", "Lost feedback is handled with sequence numbers and timers when reliability is included.", "Transmission pauses when the advertised capacity becomes zero and resumes after a window update."],
+    diagram: ["Sender buffer", "Window / credit", "Frames in flight", "Receiver buffer", "Acknowledgement", "Window update"],
+    diagramCaption: "Receiver feedback bounds the amount of data that may remain in flight.",
+    example: { title: "Receiver with four frame buffers", body: "If the receiver can hold four unprocessed frames, it grants a window of four. The sender may transmit four frames without waiting. Each acknowledgement frees sequence space and lets another frame enter the window." },
+    table: { headers: ["Method", "Outstanding frames", "Efficiency"], rows: [["Stop-and-wait", "One", "Low on high delay-bandwidth paths"], ["Sliding window", "Several", "High when window covers the path"], ["Credit based", "Explicit receiver credits", "Common inside high-speed fabrics"]] },
+    important: ["Flow control protects the receiver; congestion control protects the network.", "A larger window improves utilization only when buffers and sequence space support it.", "Acknowledgements can carry both reliability and flow-control information.", "Receiver processing rate may be lower than link arrival rate.", "Buffering absorbs bursts but cannot solve a sustained rate mismatch.", "Window updates must avoid deadlock when a zero window later opens."],
+    questions: [
+      { question: "Why is stop-and-wait inefficient?", answer: "Only one frame can occupy the path. On a long-delay or high-rate link, the sender remains idle for most of the round trip while waiting for the acknowledgement." },
+      { question: "How does flow control differ from congestion control?", answer: "Flow control prevents one sender from overrunning its receiver. Congestion control responds to overloaded routers and links along the network path." },
+      { question: "Can large buffers replace flow control?", answer: "No. Buffers handle temporary bursts, but a sustained sender rate above the receiver's drain rate eventually fills any finite buffer." },
+    ],
+    summary: "Flow control matches sending activity to receiver capacity. Stop-and-wait is simple, while windows and credits allow efficient pipelining without unbounded buffer growth.",
+  },
+
+  "sliding-window": {
+    definition: "A sliding-window protocol permits multiple numbered frames to be transmitted before acknowledgement while bounding outstanding data for reliability and flow control.",
+    overview: [
+      "The sender maintains a window of sequence numbers currently allowed for transmission. As acknowledgements arrive, the lower edge advances and new sequence numbers enter the window. The receiver maintains its own acceptable sequence range.",
+      "Go-Back-N and Selective Repeat differ in error recovery. Go-Back-N discards out-of-order frames and retransmits from the missing frame onward. Selective Repeat buffers acceptable out-of-order frames and retransmits only missing data.",
+    ],
+    concepts: [
+      { title: "Sequence space", body: "A finite k-bit field represents sequence numbers modulo 2^k, so window size must prevent old and new frames from becoming ambiguous." },
+      { title: "Cumulative acknowledgement", body: "One acknowledgement confirms all consecutive data up to a point, reducing feedback overhead." },
+      { title: "Go-Back-N", body: "The sender can have N frames outstanding; the receiver typically accepts only the next expected frame." },
+      { title: "Selective Repeat", body: "The receiver accepts and buffers frames inside its window, acknowledging them individually so only gaps are retransmitted." },
+    ],
+    working: ["The sender assigns a sequence number to each frame inside the current window.", "Frames are transmitted without waiting for individual acknowledgements.", "The receiver validates sequence numbers, accepts permitted frames, and sends acknowledgements.", "Timers or duplicate feedback identify missing frames.", "Acknowledgement advances the sender window, enabling new transmissions."],
+    diagram: ["Send base", "Sent / unacknowledged", "Next sequence", "Receiver window", "ACK movement", "Modulo wrap"],
+    diagramCaption: "Acknowledgement moves the permitted sequence range forward while preserving a bounded set of outstanding frames.",
+    example: { title: "Window size four", body: "With sequence numbers 0–7 and sender window 0–3, four frames can be sent immediately. After cumulative ACK 2 confirms frames 0 and 1, the window slides to 2–5 and frames 4 and 5 become eligible." },
+    table: { headers: ["Property", "Go-Back-N", "Selective Repeat"], rows: [["Receiver window", "Usually 1", "More than 1"], ["Out-of-order data", "Discarded", "Buffered"], ["Retransmission", "Missing frame and later frames", "Only missing frames"], ["Complexity", "Lower", "Higher"]] },
+    important: ["Window size must be safe for the available sequence-number space.", "Selective Repeat normally limits the window to at most half the sequence space.", "The bandwidth-delay product estimates data needed in flight for full utilization.", "Cumulative ACKs reduce overhead but may trigger unnecessary retransmission in Go-Back-N.", "Timers may be per frame or associated with the oldest unacknowledged frame.", "Piggybacking places acknowledgements on reverse-direction data frames."],
+    questions: [
+      { question: "Why does the window slide?", answer: "Once earlier frames are acknowledged, their sequence numbers no longer need to remain eligible. Advancing the range permits later frames while keeping outstanding data bounded." },
+      { question: "Why is Selective Repeat more efficient on noisy links?", answer: "Correct out-of-order frames are buffered, so only missing frames are retransmitted. Go-Back-N may resend many frames that already arrived correctly." },
+      { question: "How is the required window related to bandwidth-delay product?", answer: "To keep a link busy, the window must permit approximately the amount of data that fits in the path during a round trip. A smaller window forces idle time before acknowledgements return." },
+    ],
+    summary: "Sliding windows pipeline numbered frames and combine reliability with flow control. Go-Back-N favors simplicity, while Selective Repeat uses receiver buffering and precise acknowledgements for better efficiency under loss.",
+  },
+
+  mac: {
+    definition: "Media Access Control is the Data Link sublayer that identifies local interfaces and coordinates transmission when multiple stations share a communication medium.",
+    overview: [
+      "A shared channel cannot carry overlapping transmissions reliably unless the physical technology separates them. MAC protocols use random access, controlled access, or channel partitioning to allocate transmission opportunities.",
+      "Ethernet historically used CSMA/CD on shared half-duplex segments. Switched full-duplex Ethernet eliminates collisions. Wi-Fi still shares radio airtime and uses CSMA/CA with acknowledgements and optional reservation mechanisms.",
+    ],
+    concepts: [
+      { title: "MAC address", body: "A common Ethernet address is 48 bits. Unicast identifies one interface, multicast identifies a group, and all-one bits represent broadcast." },
+      { title: "Random access", body: "ALOHA and carrier-sense schemes allow stations to contend, detect or avoid conflicts, and retry after randomized delay." },
+      { title: "Controlled access", body: "Polling or token passing explicitly grants transmission rights and can provide predictable access." },
+      { title: "Channelization", body: "Frequency, time, or code division assigns separate channel resources to simultaneous users." },
+    ],
+    working: ["A station determines whether it has a frame and whether the medium appears available.", "The MAC rule permits immediate transmission or requires waiting, reservation, or a token.", "The frame carries local source and destination addresses.", "Collisions or missing acknowledgements trigger randomized backoff when the technology requires it.", "Successful reception delivers the frame to the appropriate local interface or group."],
+    diagram: ["Stations", "Carrier sense", "Access decision", "Shared medium", "Frame address", "Backoff / success"],
+    diagramCaption: "MAC procedures allocate a shared channel and deliver frames to local hardware addresses.",
+    example: { title: "Wi-Fi contention", body: "A station senses the channel. If idle for the required interval, it counts down a random backoff. The counter pauses when another station transmits. At zero, the frame is sent and the receiver returns a link-layer acknowledgement." },
+    table: { headers: ["Approach", "Example", "Characteristic"], rows: [["Random access", "CSMA/CA", "Distributed and collision-sensitive"], ["Controlled", "Token passing", "Predictable permission"], ["Channelization", "TDMA/OFDMA", "Scheduled resource division"], ["Switched link", "Full-duplex Ethernet", "No shared collision domain"]] },
+    important: ["MAC addresses are flat rather than hierarchical.", "The individual/group bit distinguishes unicast from group addresses.", "CSMA/CD is not used on normal full-duplex switched Ethernet.", "Wireless cannot reliably detect collisions while transmitting, so it emphasizes avoidance.", "A broadcast MAC frame remains inside the Layer 2 broadcast domain unless routed or bridged onward.", "MAC address randomization improves privacy during wireless discovery."],
+    questions: [
+      { question: "Why does Wi-Fi use CSMA/CA instead of CSMA/CD?", answer: "A radio cannot reliably listen for a weak remote signal while its own transmitter is active, and hidden stations may not hear one another. Wi-Fi avoids collisions with sensing, randomized backoff, acknowledgements, and optional RTS/CTS." },
+      { question: "What is a collision domain?", answer: "It is a set of transmitters whose simultaneous transmissions can interfere under the access method. A switch gives each full-duplex Ethernet port a separate non-colliding link." },
+      { question: "Are MAC addresses globally routable?", answer: "No. Switches use them within a Layer 2 domain. Routers forward based on IP prefixes and replace link-layer addresses at every hop." },
+    ],
+    summary: "MAC combines local interface addressing with rules for using a shared channel. Modern Ethernet relies on switching, while wireless still requires contention and scheduling mechanisms for shared airtime.",
+  },
+
+  lan: {
+    definition: "A local area network connects devices within a limited site under common administration, normally using Ethernet or Wi-Fi with switching, VLANs, and an IP subnet structure.",
+    overview: [
+      "LANs provide high-speed access to local services and routers. Ethernet switches create point-to-point full-duplex links, learn MAC locations, and forward unicast frames selectively. Wireless access points bridge mobile stations into the same or a controlled adjacent LAN.",
+      "Virtual LANs create separate logical broadcast domains over shared switching infrastructure. Inter-VLAN traffic must pass through a router or Layer 3 switch, where policy and network-layer forwarding can be applied.",
+    ],
+    concepts: [
+      { title: "Switching", body: "Switches learn source MAC addresses, flood unknown destinations, and forward known unicast traffic only to the associated port." },
+      { title: "Broadcast domain", body: "Broadcast and unknown traffic is distributed within the VLAN. Routers normally stop Layer 2 broadcasts." },
+      { title: "VLAN", body: "IEEE 802.1Q tags identify logical LAN membership across trunk links between infrastructure devices." },
+      { title: "Loop prevention", body: "Spanning Tree blocks selected redundant links to prevent broadcast loops, while modern fabrics may use routed or multipath designs." },
+    ],
+    working: ["An endpoint connects to an access switch or wireless access point.", "The switch assigns the port or frame to a VLAN.", "Source MAC learning records the ingress port.", "Known unicast frames are forwarded to one port; broadcast and unknown frames are flooded within the VLAN.", "Traffic for another IP subnet is sent to the VLAN default gateway for routing."],
+    diagram: ["Endpoints", "Access switch", "VLAN", "Trunk", "Layer 3 gateway", "Other networks"],
+    diagramCaption: "A switched LAN provides local Layer 2 delivery and uses a gateway for inter-network traffic.",
+    example: { title: "Departmental VLANs", body: "Student, faculty, and administration ports connect to the same switch stack but belong to separate VLANs. Each VLAN has its own IP subnet and gateway. Access-control policy is applied when traffic is routed between them." },
+    table: { headers: ["LAN element", "Function"], rows: [["Access port", "Carries one endpoint VLAN"], ["Trunk port", "Carries several tagged VLANs"], ["Switch table", "Maps MAC addresses to ports"], ["Default gateway", "Routes beyond the local subnet"]] },
+    important: ["A VLAN is a logical broadcast domain.", "An Ethernet switch initially floods an unknown unicast destination.", "MAC table entries age out when sources are not observed.", "A Layer 2 loop can multiply broadcast frames indefinitely.", "A trunk does not merge VLANs; tags keep them logically distinct.", "LAN security includes port authentication, segmentation, DHCP protections, and controlled management access."],
+    questions: [
+      { question: "How does a switch learn its forwarding table?", answer: "For every received frame, it records the source MAC address and ingress port in the corresponding VLAN. Destination addresses are used for forwarding lookups, not learning." },
+      { question: "Why are VLANs used?", answer: "They separate broadcast domains, map users or services to policy boundaries, reduce unnecessary flooding, and allow logical segmentation without separate physical switches." },
+      { question: "What happens when a switch does not know a destination MAC?", answer: "It floods the frame to other forwarding ports in the same VLAN. When the destination replies, source learning creates a specific table entry." },
+    ],
+    summary: "A LAN combines Ethernet or Wi-Fi access with switching and logical segmentation. Switches learn local reachability, VLANs define broadcast domains, and gateways connect those domains to other IP networks.",
+  },
+
+  "network-layer": {
+    definition: "The Network layer provides logical addressing and packet forwarding across multiple interconnected links so a source host can reach a destination outside its local network.",
+    overview: [
+      "The Network layer separates end-to-end logical delivery from local link technology. IP packets can cross Ethernet, Wi-Fi, fiber, cellular, and provider links because routers understand a common destination address format.",
+      "Forwarding is the local data-plane action of moving a packet from an ingress interface to an egress interface. Routing is the control-plane process that learns or calculates the forwarding information.",
+    ],
+    concepts: [
+      { title: "Logical addressing", body: "Hierarchical IP prefixes identify networks and interfaces and support aggregation in routing tables." },
+      { title: "Forwarding", body: "A router compares the destination with its forwarding table and selects the longest matching prefix." },
+      { title: "Routing", body: "Static configuration and routing protocols distribute reachability and select paths." },
+      { title: "Best effort", body: "IP does not guarantee delivery, order, bandwidth, or delay. Upper layers add reliability when required." },
+    ],
+    working: ["The source compares the destination IP with its local prefix.", "A local destination is resolved directly; a remote destination is sent to the default gateway.", "Each router validates the packet and decrements its lifetime field.", "Longest-prefix match selects the next hop and outgoing interface.", "A new link frame is created and the process repeats until the destination network is reached."],
+    diagram: ["Source subnet", "Default gateway", "Router table", "Next hop", "Destination subnet", "Destination host"],
+    diagramCaption: "Routers provide hop-by-hop forwarding while IP addresses preserve end-to-end logical context.",
+    example: { title: "Remote-subnet delivery", body: "A host 10.1.1.20/24 sending to 10.2.4.8 determines that the destination is not local. It frames the packet to its gateway MAC address, while the IP destination remains 10.2.4.8." },
+    table: { headers: ["Plane", "Operation", "Timescale"], rows: [["Data plane", "Forward individual packets", "Per packet"], ["Control plane", "Build routes and adjacencies", "After topology or policy changes"], ["Management plane", "Configure and observe devices", "Administrative"]] },
+    important: ["Routers forward using destination prefixes, not hostnames.", "Longest-prefix match prefers the most specific route.", "TTL or Hop Limit prevents indefinite looping.", "The link header changes at every routed hop.", "IP fragmentation behavior differs between IPv4 and IPv6.", "ICMP communicates many network-layer errors and diagnostics."],
+    questions: [
+      { question: "What is the difference between routing and forwarding?", answer: "Routing learns and selects paths, populating control information. Forwarding is the fast per-packet lookup and movement through an outgoing interface." },
+      { question: "Why is IP addressing hierarchical?", answer: "Prefixes allow many individual addresses to be represented by one route, reducing table size and making allocation and topology aggregation practical." },
+      { question: "What happens when no route matches?", answer: "The router uses a default route if present. Otherwise it discards the packet and may return an ICMP destination-unreachable message." },
+    ],
+    summary: "The Network layer provides a common logical packet service across heterogeneous links. Hierarchical addressing, routing, and longest-prefix forwarding move packets between IP networks on a best-effort basis.",
+  },
+
+  ip: {
+    definition: "The Internet Protocol is a connectionless, best-effort Network-layer protocol that defines packet headers, logical addresses, lifetime control, and forwarding across internetworks.",
+    overview: [
+      "IP carries transport segments without establishing a per-flow connection in routers. Every packet contains enough addressing information to be forwarded independently. Reliability and ordering are intentionally left to endpoints or applications.",
+      "IPv4 uses 32-bit addresses and a variable header with checksum and fragmentation fields. IPv6 uses 128-bit addresses, a fixed base header, extension headers, and no router-performed fragmentation.",
+    ],
+    concepts: [
+      { title: "Datagram service", body: "Each packet is forwarded independently; different packets in one conversation may follow different paths." },
+      { title: "Header fields", body: "Version, length, source, destination, lifetime, next protocol, and fragmentation-related fields guide processing." },
+      { title: "TTL / Hop Limit", body: "Each router decrements the value and discards the packet at zero, limiting routing-loop lifetime." },
+      { title: "Fragmentation", body: "IPv4 can fragment packets to fit a smaller MTU; modern practice prefers path MTU discovery and endpoint sizing." },
+    ],
+    working: ["The sender selects a source and destination IP address.", "Transport data is placed in an IP packet with a protocol identifier.", "The source routes the packet locally or through a default gateway.", "Routers decrement lifetime, inspect the destination, and forward by longest-prefix match.", "The destination uses the protocol field to deliver the payload to TCP, UDP, ICMP, or another handler."],
+    diagram: ["Version / length", "Protocol", "Source IP", "Destination IP", "Payload", "Forwarding"],
+    diagramCaption: "An IP header carries the information required for best-effort forwarding and upper-layer delivery.",
+    example: { title: "IPv4 packet through two routers", body: "A packet leaves with TTL 64. The first router forwards it with TTL 63 and a new link frame; the second forwards it with TTL 62. Source and destination IP addresses normally remain unchanged unless address translation occurs." },
+    table: { headers: ["Property", "IPv4", "IPv6"], rows: [["Address size", "32 bits", "128 bits"], ["Base header", "20–60 bytes", "Fixed 40 bytes"], ["Header checksum", "Present", "Absent"], ["Router fragmentation", "Possible", "Not performed"]] },
+    important: ["IP is connectionless and best effort.", "IP addresses identify interfaces, not people or application processes.", "The Protocol or Next Header field identifies the encapsulated upper-layer protocol.", "Header checksum in IPv4 protects only the header.", "Routers normally do not reassemble IPv4 fragments.", "NAT changes addressing and sometimes transport fields but is not part of basic IP forwarding."],
+    questions: [
+      { question: "Why is IP called best effort?", answer: "Routers attempt delivery but provide no guarantee of arrival, order, duplicate suppression, bandwidth, or latency. Congestion, failure, or policy may cause packets to be discarded." },
+      { question: "Why does TTL change at every router?", answer: "It bounds the lifetime of packets caught in a routing loop. When it reaches zero, the router discards the packet and usually returns ICMP Time Exceeded." },
+      { question: "Can packets from one flow take different paths?", answer: "Yes in principle because packets are independent. Routers often hash flow fields to keep a flow on one equal-cost path, but route changes can still move later packets." },
+    ],
+    summary: "IP supplies the universal datagram format and hierarchical addressing used by routers. It deliberately offers only best-effort delivery, allowing diverse transports and link technologies to evolve around a stable internetwork layer.",
+  },
+
+  cidr: {
+    definition: "Classless Inter-Domain Routing represents an IP network as an address plus prefix length, enabling variable-size subnets, route aggregation, and longest-prefix forwarding.",
+    overview: [
+      "A prefix length states how many leading address bits identify the network. In 192.0.2.0/24, the first 24 bits are fixed and the remaining eight bits identify addresses inside that subnet.",
+      "Subnetting borrows host bits to create smaller networks. Route summarization combines contiguous, correctly aligned prefixes into a shorter advertisement. Both operations depend on binary boundaries rather than decimal intuition.",
+    ],
+    concepts: [
+      { title: "Network mask", body: "A mask contains prefix-length 1 bits followed by host 0 bits. Bitwise AND between address and mask yields the network address." },
+      { title: "Address range", body: "An IPv4 /n contains 2^(32−n) addresses. Traditional subnets reserve network and broadcast addresses." },
+      { title: "Variable-length subnetting", body: "Different prefix lengths allocate address space according to actual segment size rather than fixed classes." },
+      { title: "Longest-prefix match", body: "When several routes contain a destination, the route with the largest prefix length is selected." },
+    ],
+    working: ["Convert the required address or host count to binary constraints.", "Choose a prefix that provides enough address positions.", "Align the network boundary to the block size.", "Derive network, usable host range, and broadcast address for IPv4.", "Install or advertise prefixes; forwarding chooses the most specific matching entry."],
+    diagram: ["Address bits", "Prefix bits", "Host bits", "Subnet block", "Route summary", "Longest match"],
+    diagramCaption: "CIDR divides an address into a variable-length network prefix and remaining interface bits.",
+    example: { title: "Subnetting 192.0.2.0/24 into /26 networks", body: "A /26 leaves six host bits, giving 64 addresses per subnet. Block boundaries occur at .0, .64, .128, and .192. The first subnet spans .0–.63, with traditional usable addresses .1–.62.", code: "/24 → borrow 2 bits → /26\nBlock size = 256 − 192 = 64\nNetworks: .0, .64, .128, .192" },
+    table: { headers: ["Prefix", "Total IPv4 addresses", "Traditional usable hosts"], rows: [["/24", "256", "254"], ["/25", "128", "126"], ["/26", "64", "62"], ["/27", "32", "30"], ["/30", "4", "2"]] },
+    important: ["CIDR replaced classful A, B, and C allocation for routing.", "A smaller prefix length represents a larger address block.", "Subnet boundaries must align to the block size.", "The all-zero address identifies the IPv4 network and the all-one host part is the directed broadcast in traditional subnets.", "Point-to-point links can use /31 under modern rules.", "Aggregation works only for contiguous prefixes with common leading bits and correct alignment."],
+    questions: [
+      { question: "How many addresses are in an IPv4 /27?", answer: "There are 32−27 = 5 host bits, so the block contains 2^5 = 32 addresses. Traditional subnetting provides 30 usable host addresses." },
+      { question: "What is longest-prefix match?", answer: "A destination can match several routing-table prefixes. The route with the most leading bits in common, represented by the greatest prefix length, is selected." },
+      { question: "When can four /26 networks be summarized as one /24?", answer: "They must be the four contiguous /26 blocks inside the same /24 and begin on that /24 boundary. Their first 24 bits must be identical." },
+    ],
+    summary: "CIDR uses binary prefixes for flexible address allocation and scalable routing. Subnet size, alignment, aggregation, and longest-prefix selection all follow directly from the prefix length.",
+  },
+
+  arp: {
+    definition: "Address Resolution Protocol maps an IPv4 address to a local link-layer address so an Ethernet frame can be delivered to a host or next-hop router on the same LAN.",
+    overview: [
+      "IP forwarding identifies the next-hop IPv4 address, but an Ethernet frame requires a destination MAC address. ARP resolves this local mapping with a broadcast request and unicast reply, then caches the result for later packets.",
+      "ARP works only inside one Layer 2 broadcast domain and is not forwarded by routers. For a remote IP destination, the host resolves the MAC address of its default gateway, not the remote host.",
+    ],
+    concepts: [
+      { title: "ARP request", body: "A broadcast asks which local interface owns a target IPv4 address and includes the sender's address mapping." },
+      { title: "ARP reply", body: "The owner normally responds directly with its MAC address." },
+      { title: "ARP cache", body: "Hosts and routers retain dynamic mappings for a limited time to avoid broadcasting for every packet." },
+      { title: "Gratuitous and proxy ARP", body: "Gratuitous ARP announces or checks an address; proxy ARP lets a router answer on behalf of another system." },
+    ],
+    working: ["The host decides whether the destination is local or selects a next-hop gateway.", "It searches the ARP cache for that next-hop IPv4 address.", "On a miss, it broadcasts an ARP request in the VLAN.", "The matching interface returns an ARP reply containing its MAC address.", "The sender caches the mapping and transmits the queued IP packet in an Ethernet frame."],
+    diagram: ["Next-hop IPv4", "ARP cache miss", "Broadcast request", "Owner reply", "Cache entry", "Ethernet frame"],
+    diagramCaption: "ARP resolves a local IPv4 next hop into the MAC destination required by Ethernet.",
+    example: { title: "Remote web server", body: "A host at 192.168.1.20/24 sends to 203.0.113.8. The remote address is outside /24, so the host ARPs for gateway 192.168.1.1 and frames the IP packet to the gateway's MAC." },
+    table: { headers: ["Field or form", "Purpose"], rows: [["Sender protocol address", "Sender IPv4"], ["Sender hardware address", "Sender MAC"], ["Target protocol address", "IPv4 being resolved"], ["Target hardware address", "Unknown in request, supplied in reply"]] },
+    important: ["ARP resolves IPv4 only; IPv6 uses Neighbor Discovery.", "ARP requests are broadcasts and replies are usually unicasts.", "ARP has no built-in authentication.", "ARP spoofing can redirect traffic by advertising false mappings.", "Dynamic ARP inspection can validate replies against trusted bindings.", "The IP destination remains remote even when the frame destination is the local gateway."],
+    questions: [
+      { question: "Does a host ARP for every remote destination?", answer: "No. For off-subnet destinations it resolves the configured next-hop router. Many remote IP addresses therefore use the same gateway MAC mapping." },
+      { question: "Why does ARP stay inside a LAN?", answer: "The request is a Layer 2 broadcast, and routers do not forward normal Layer 2 broadcasts. Each routed link performs its own local address resolution." },
+      { question: "What is ARP spoofing?", answer: "An attacker sends false ARP information that associates a legitimate IPv4 address with the attacker's MAC. Hosts may then deliver frames through the attacker for interception or disruption." },
+    ],
+    summary: "ARP bridges IPv4 forwarding and Ethernet delivery by resolving a local next-hop address into a MAC address. Broadcast requests, cached replies, and lack of authentication define both its utility and its security risk.",
+  },
+
+  rarp: {
+    definition: "Reverse Address Resolution Protocol is a legacy mechanism by which a host asks a local server to map its known hardware address to an IPv4 address.",
+    overview: [
+      "RARP was designed for diskless workstations that knew their network-interface MAC address but had no stored IP configuration. A RARP server maintained a static mapping and replied to a local broadcast request.",
+      "The protocol provided only an IP address and depended on a server in the same broadcast domain. BOOTP and later DHCP replaced it by delivering address, gateway, DNS, lease, and other boot parameters through routable relay mechanisms.",
+    ],
+    concepts: [
+      { title: "Reverse mapping", body: "The client supplies a hardware address and requests the corresponding protocol address." },
+      { title: "Local broadcast", body: "RARP uses link-layer broadcast and therefore requires a server on each local network." },
+      { title: "Static server table", body: "An administrator preconfigures the hardware-to-IP mapping." },
+      { title: "Legacy status", body: "RARP is obsolete in normal IP networks and is studied mainly to understand the progression to BOOTP and DHCP." },
+    ],
+    working: ["A booting host reads its interface hardware address.", "It broadcasts a RARP request on the local LAN.", "A RARP server looks up the hardware address in its mapping table.", "The server returns the assigned IPv4 address.", "The host still requires other mechanisms for additional boot and network configuration."],
+    diagram: ["Diskless host", "Known MAC", "RARP broadcast", "Local RARP server", "Static lookup", "IPv4 reply"],
+    diagramCaption: "RARP supplies an IPv4 address from a local static hardware-address mapping.",
+    example: { title: "Diskless workstation boot", body: "A workstation with MAC 00:11:22:33:44:55 broadcasts a RARP request. The server finds the matching table entry and returns 192.0.2.25, after which separate protocols are needed to locate and retrieve a boot image." },
+    table: { headers: ["Protocol", "Information supplied", "Can use relay"], rows: [["RARP", "IP address only", "No"], ["BOOTP", "IP and boot parameters", "Yes"], ["DHCP", "Leased IP and extensive options", "Yes"]] },
+    important: ["RARP performs MAC-to-IPv4 mapping, the reverse direction of ARP's main purpose.", "It requires local server presence because routers do not forward its broadcast.", "It offers no lease management.", "It supplies insufficient configuration for modern hosts.", "BOOTP introduced relay and richer boot information.", "DHCP is the practical successor."],
+    questions: [
+      { question: "Why was RARP replaced?", answer: "It returned only an IPv4 address, relied on local link-layer broadcasts, required static mappings, and could not deliver gateway, DNS, lease, or other configuration needed by modern hosts." },
+      { question: "How does RARP differ from ARP?", answer: "ARP asks for a MAC address corresponding to a known local IPv4 address. RARP asks for an IPv4 address corresponding to the requesting host's known MAC address." },
+      { question: "Is RARP used with IPv6?", answer: "No. IPv6 uses Neighbor Discovery and Router Advertisement mechanisms, while host configuration can use SLAAC or DHCPv6." },
+    ],
+    summary: "RARP was an early local bootstrapping protocol for mapping hardware addresses to IPv4 addresses. Its limitations led to BOOTP and DHCP, which provide richer, relayed, and lease-based configuration.",
+  },
+
+  dhcp: {
+    definition: "Dynamic Host Configuration Protocol automatically leases IP configuration to clients, including an address, prefix, default gateway, DNS servers, lease time, and other options.",
+    overview: [
+      "DHCP reduces manual configuration and prevents many duplicate-address mistakes. A client without an address uses broadcasts to discover servers, receives an offer, requests one selection, and receives an acknowledgement. This exchange is summarized as DORA.",
+      "DHCP uses UDP ports 67 for servers and 68 for clients. Relay agents insert information and forward messages between subnets, allowing centralized servers to serve many broadcast domains.",
+    ],
+    concepts: [
+      { title: "Lease", body: "An address assignment is valid for a limited time. Clients renew before expiry, allowing addresses to return to the pool." },
+      { title: "DORA", body: "Discover, Offer, Request, and Acknowledge form the standard initial allocation exchange." },
+      { title: "Scope and options", body: "A server scope defines the address pool, exclusions, reservations, lease policy, and option values for a subnet." },
+      { title: "Relay", body: "A router or relay converts local client broadcasts into directed server communication and identifies the originating subnet." },
+    ],
+    working: ["The client broadcasts DHCPDISCOVER from UDP 68 to 67.", "Servers respond with DHCPOFFER messages containing proposed configuration.", "The client broadcasts DHCPREQUEST identifying the selected server and address.", "The server returns DHCPACK and records the lease.", "At renewal time the client requests an extension, eventually rebinding broadly if the original server is unavailable."],
+    diagram: ["Discover", "Offer", "Request", "Acknowledge", "Lease active", "Renew / rebind"],
+    diagramCaption: "DORA allocates a lease, followed by timed renewal and possible rebinding.",
+    example: { title: "Laptop joining campus Wi-Fi", body: "After link authentication, the laptop broadcasts DHCPDISCOVER. A relay forwards it to the campus server, which chooses an address from the Wi-Fi scope and returns the subnet mask, gateway, DNS resolvers, and lease duration." },
+    table: { headers: ["Message", "Direction", "Purpose"], rows: [["DISCOVER", "Client → broadcast", "Find servers"], ["OFFER", "Server → client", "Propose configuration"], ["REQUEST", "Client → broadcast/unicast", "Select or renew"], ["ACK", "Server → client", "Confirm lease"]] },
+    important: ["DHCP supplies configuration; it does not perform user authentication by itself.", "A reservation consistently maps a client identifier to an address.", "A relay is required when the server is outside the client's broadcast domain.", "Rogue DHCP servers can provide a malicious gateway or DNS configuration.", "DHCP snooping builds trusted bindings and blocks untrusted server replies.", "IPv6 configuration can use SLAAC, DHCPv6, or both depending on router-advertisement flags and policy."],
+    questions: [
+      { question: "Why is DHCPREQUEST usually broadcast during initial allocation?", answer: "It informs all offering servers which offer was selected. Unselected servers can return their proposed addresses to their pools." },
+      { question: "How can one DHCP server serve many subnets?", answer: "A relay agent on each client subnet forwards DHCP messages to the central server and includes the originating subnet information so the server selects the correct scope." },
+      { question: "What happens when a lease expires?", answer: "The client must stop using the address unless it has successfully renewed or rebound. The server may return that address to the available pool." },
+    ],
+    summary: "DHCP automates host configuration through discover, offer, request, and acknowledgement messages. Leases, scopes, options, and relays make centralized address management practical across many subnets.",
+  },
+
+  icmp: {
+    definition: "Internet Control Message Protocol carries network-layer error reports, reachability information, and diagnostic messages associated with IP packet delivery.",
+    overview: [
+      "ICMP is encapsulated inside IP but supports IP operation rather than providing an application transport service. Routers and hosts generate messages such as Destination Unreachable, Time Exceeded, Parameter Problem, and Echo Reply.",
+      "Ping uses Echo Request and Echo Reply. Traceroute sends probes with increasing TTL or Hop Limit values and learns intermediate routers from Time Exceeded responses. Filtering all ICMP can break diagnostics and path MTU discovery.",
+    ],
+    concepts: [
+      { title: "Error reporting", body: "ICMP reports why an IP packet could not be processed, often including part of the original packet so the sender can identify the flow." },
+      { title: "Echo", body: "Echo Request and Reply test IP reachability and measure round-trip time, although policy may block responses." },
+      { title: "Time Exceeded", body: "A router sends this when TTL or Hop Limit reaches zero; a host may use it for reassembly timeout." },
+      { title: "Packet Too Big", body: "IPv6 and path MTU discovery rely on ICMP messages that communicate the supported next-hop MTU." },
+    ],
+    working: ["A router or host encounters a delivery or processing condition.", "It creates an ICMP type and code describing the condition.", "Part of the original packet is included for correlation when specified.", "The ICMP message is placed in a new IP packet addressed to the original source.", "The source operating system or diagnostic application interprets the result."],
+    diagram: ["Original packet", "Router condition", "ICMP type/code", "Return IP packet", "Source host", "Diagnostic result"],
+    diagramCaption: "ICMP returns network-layer control information to the source of an IP packet.",
+    example: { title: "Traceroute", body: "The first probe uses TTL 1, so the first router returns Time Exceeded. Later probes use TTL 2, 3, and so on. The source records the responding router addresses until a probe reaches the destination." , code: "probe TTL=1 → router 1: Time Exceeded\nprobe TTL=2 → router 2: Time Exceeded\nprobe TTL=3 → destination response"},
+    table: { headers: ["Message", "Meaning", "Use"], rows: [["Echo Request/Reply", "Reachability response", "ping"], ["Destination Unreachable", "Delivery failure", "Error diagnosis"], ["Time Exceeded", "Lifetime reached zero", "traceroute"], ["Packet Too Big", "MTU too small", "Path MTU discovery"]] },
+    important: ["ICMP reports errors but does not make IP reliable.", "An ICMP error is generally not sent in response to another ICMP error.", "Ping failure does not prove the destination application is unavailable.", "Traceroute output can show asymmetric or policy-dependent behavior.", "ICMPv6 performs additional essential functions, including Neighbor Discovery support.", "Rate limiting protects routers from excessive ICMP generation."],
+    questions: [
+      { question: "Is ICMP a transport protocol?", answer: "No. It is a companion control protocol for IP and is carried directly inside IP. Applications generally do not use ICMP as a normal process-to-process data transport." },
+      { question: "How does traceroute discover routers?", answer: "It sends probes with increasing lifetime values. Each router that reduces the lifetime to zero returns ICMP Time Exceeded, revealing one hop address." },
+      { question: "Why should ICMP not be blocked completely?", answer: "Essential error reporting and path MTU discovery depend on it. Blanket blocking can create stalled connections and remove diagnostic visibility; selective filtering and rate limiting are safer." },
+    ],
+    summary: "ICMP communicates IP-layer errors and diagnostics. Echo, unreachable, time-exceeded, and MTU messages help endpoints and operators understand delivery without changing IP's best-effort nature.",
+  },
+
+  routing: {
+    definition: "Routing is the control process that learns reachable network prefixes, evaluates possible paths, and installs next-hop information used to forward packets toward their destinations.",
+    overview: [
+      "A router can learn connected networks, static routes, and dynamic routes. Dynamic protocols exchange topology or reachability information and recalculate after failures. The forwarding table is optimized for fast longest-prefix lookup.",
+      "Distance-vector protocols advertise destination distance to neighbors. Link-state protocols flood link information and calculate shortest paths from a topology database. Path-vector routing adds the sequence of autonomous systems and policy for interdomain operation.",
+    ],
+    concepts: [
+      { title: "Metric and preference", body: "Protocols compare routes using hop count, cost, bandwidth-related values, delay, or policy. Administrative preference chooses between different sources." },
+      { title: "Distance vector", body: "Routers exchange destination and distance information with neighbors. Loop prevention and convergence behavior are central concerns." },
+      { title: "Link state", body: "Routers describe local links, flood a shared database, and independently run a shortest-path algorithm." },
+      { title: "Interdomain policy", body: "BGP advertises prefixes with path attributes. Business and security policy can override a numerically shorter path." },
+    ],
+    working: ["Interfaces and directly connected prefixes are discovered.", "Static configuration or routing messages provide additional candidate routes.", "The router validates candidates and applies protocol metrics and policy.", "The best route for each prefix is installed in the routing and forwarding tables.", "Topology changes trigger withdrawal, recomputation, and convergence on alternate paths."],
+    diagram: ["Neighbors", "Route advertisements", "Routing database", "Best-path algorithm", "Forwarding table", "Next hop"],
+    diagramCaption: "Routing protocols build reachability knowledge that the forwarding plane uses for each packet.",
+    example: { title: "Longest-prefix selection", body: "A table contains 0.0.0.0/0 through router A, 192.0.2.0/24 through B, and 192.0.2.128/25 through C. Destination 192.0.2.200 uses C because /25 is the most specific match." },
+    table: { headers: ["Family", "Knowledge exchanged", "Example"], rows: [["Distance vector", "Destination and distance", "RIP"], ["Link state", "Local links and topology", "OSPF, IS-IS"], ["Path vector", "Prefix and path attributes", "BGP"], ["Static", "Administrator-defined next hop", "Default route"]] },
+    important: ["Routing builds paths; forwarding moves packets.", "Longest-prefix match is separate from routing-protocol metric comparison.", "Convergence is the period required to reach consistent routes after change.", "Equal-cost multipath can install several next hops.", "A routing loop persists until control information converges or packet lifetime expires.", "Route summarization reduces table size but can hide internal failure detail."],
+    questions: [
+      { question: "How do distance-vector and link-state routing differ?", answer: "Distance-vector routers learn destinations and distances from neighbors. Link-state routers flood local link descriptions, build a topology database, and calculate shortest paths independently." },
+      { question: "What is route convergence?", answer: "It is the process and time during which routers detect a change, exchange updated information, recalculate, and reach consistent forwarding decisions." },
+      { question: "Why is BGP policy-driven?", answer: "Autonomous systems have commercial, security, and traffic-engineering objectives. They select and advertise paths based on attributes and relationships, not merely physical distance." },
+    ],
+    summary: "Routing converts topology and policy information into prefix-based next hops. Static, distance-vector, link-state, and path-vector approaches operate at different scales but all support the forwarding table.",
+  },
+
+  ipv6: {
+    definition: "IPv6 is the current Internet Protocol version with 128-bit addressing, a fixed 40-byte base header, extension headers, multicast-based discovery, and simplified router processing.",
+    overview: [
+      "IPv6 expands address space and restores abundant globally unique addressing. Hexadecimal notation compresses consecutive zero groups and omits leading zeros, while prefix lengths retain CIDR semantics.",
+      "The base header removes the IPv4 checksum and router-fragmentation fields. Optional functions are placed in extension headers. Neighbor Discovery uses ICMPv6 for router discovery, address resolution, duplicate detection, and reachability information.",
+    ],
+    concepts: [
+      { title: "Address types", body: "Global unicast provides routed addressing, link-local operates on one link, multicast identifies groups, and anycast routes one address to a nearby member." },
+      { title: "Notation", body: "Eight 16-bit hexadecimal groups represent 128 bits. One longest zero run may be compressed with :: once in an address." },
+      { title: "SLAAC and DHCPv6", body: "Router Advertisements provide prefix and default-router information. Hosts can form addresses autonomously and may obtain additional configuration through DHCPv6." },
+      { title: "Extension headers", body: "Hop-by-Hop, Routing, Fragment, Destination Options, and security-related headers form a chain identified by Next Header fields." },
+    ],
+    working: ["An interface creates a link-local address and performs duplicate-address detection.", "Router Solicitation and Advertisement reveal prefixes, flags, lifetime, and default-router information.", "The host forms or receives additional addresses and DNS configuration.", "Neighbor Discovery resolves the next-hop link address without ARP.", "Routers forward using destination prefixes and decrement Hop Limit without recalculating a header checksum."],
+    diagram: ["Link-local", "Router Advertisement", "Global prefix", "Neighbor Discovery", "IPv6 forwarding", "Destination"],
+    diagramCaption: "IPv6 combines router discovery, address configuration, and neighbor resolution through ICMPv6 mechanisms.",
+    example: { title: "IPv6 address compression", body: "2001:0db8:0000:0000:0000:ff00:0042:8329 becomes 2001:db8::ff00:42:8329. Leading zeros are removed in groups, and the longest consecutive sequence of all-zero groups is replaced once by ::." },
+    table: { headers: ["Prefix or type", "Purpose"], rows: [["::1/128", "Loopback"], ["fe80::/10", "Link-local unicast"], ["2000::/3", "Current global unicast space"], ["ff00::/8", "Multicast"], ["::/0", "Default route"]] },
+    important: ["IPv6 has no broadcast address; multicast performs group delivery.", "Every IPv6 interface normally has a link-local address.", "Routers do not fragment IPv6 packets; the source uses a Fragment header when necessary.", "ICMPv6 is essential and must not be indiscriminately blocked.", "The IPv6 base header is fixed at 40 bytes.", "Dual stack, tunneling, and translation support transition from IPv4."],
+    questions: [
+      { question: "Why is there no IPv6 header checksum?", answer: "Link and transport layers already perform integrity checks. Removing the changing checksum reduces per-hop router work and keeps the base header simpler." },
+      { question: "What replaces ARP in IPv6?", answer: "Neighbor Discovery, carried in ICMPv6, uses multicast Neighbor Solicitation and Advertisement messages to resolve addresses and test reachability." },
+      { question: "What is the role of a link-local address?", answer: "It enables communication and control on one link before global configuration. Router discovery and many routing-protocol adjacencies use link-local addresses." },
+    ],
+    summary: "IPv6 modernizes IP with 128-bit addressing, a simpler base header, extension headers, and ICMPv6-based configuration and neighbor discovery. It removes broadcast and router fragmentation while preserving prefix-based forwarding.",
+  },
+};

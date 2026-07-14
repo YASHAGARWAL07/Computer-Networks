@@ -1,0 +1,52 @@
+---
+title: "Error Detection"
+unit: 2
+order: 3
+description: "Detecting corruption introduced by noisy channels."
+---
+
+# Error Detection
+
+## Overview
+
+Detecting corruption introduced by noisy channels.
+
+## Concept
+
+This note records the definition, operating model, and place of Error Detection within network communication.
+
+## Working
+
+1. Identify the input data and relevant addressing information.
+2. Apply the rules defined by the protocol, layer, or mechanism.
+3. Pass the resulting data unit to the adjacent layer or process.
+4. Interpret the same fields at the destination.
+
+## Diagram
+
+<Diagram topic="error-detection" />
+
+## Example
+
+The example follows Error Detection through a browser-to-server exchange and relates it to the surrounding layers.
+
+## Important Points
+
+- Responsibility and scope within the network stack
+- Control information added, examined, or removed
+- Relationship with adjacent layers and protocols
+- Relevant limits, overhead, and failure conditions
+
+## Interview Questions
+
+1. What responsibility does Error Detection have?
+2. How does it operate in a packet flow?
+3. Which trade-offs affect its implementation?
+
+## Summary
+
+Error Detection is best understood through its responsibility, data unit, addressing scope, and interaction with adjacent layers.
+
+## Related Topics
+
+The surrounding notes in Unit 2 provide the required context and follow-on concepts.
