@@ -5,13 +5,20 @@ import { usePathname, useRouter } from "next/navigation";
 import * as motion from "framer-motion/client";
 import {
   ArrowUp,
+  BookOpen,
   Bookmark,
   Check,
   ChevronDown,
   ChevronRight,
+  FileQuestion,
+  FileText,
+  Home,
+  Library,
+  ListChecks,
   Menu,
   Moon,
   PanelLeftClose,
+  PanelLeftOpen,
   Printer,
   Search,
   Sun,
@@ -37,10 +44,10 @@ type SiteShellProps = {
 };
 
 const quickLinks = [
-  { href: "/important-questions", label: "Important Questions" },
-  { href: "/interview-questions", label: "Interview Questions" },
-  { href: "/cheat-sheets", label: "Cheat Sheets" },
-  { href: "/glossary", label: "Glossary" },
+  { href: "/important-questions", label: "Important Questions", icon: FileQuestion },
+  { href: "/interview-questions", label: "Interview Questions", icon: ListChecks },
+  { href: "/cheat-sheets", label: "Cheat Sheets", icon: FileText },
+  { href: "/glossary", label: "Glossary", icon: Library },
 ];
 
 function Brand() {
@@ -55,13 +62,30 @@ function Brand() {
   );
 }
 
-function Sidebar({ pathname, progress, close }: { pathname: string; progress: number; close?: () => void }) {
+function Sidebar({
+  pathname,
+  progress,
+  collapsed = false,
+  close,
+  expand,
+}: {
+  pathname: string;
+  progress: number;
+  collapsed?: boolean;
+  close?: () => void;
+  expand?: () => void;
+}) {
   const [openUnits, setOpenUnits] = useState<number[]>(() => {
     const active = units.find((unit) => pathname.includes(unit.slug) || unit.topics.some((t) => pathname.endsWith(t.slug)));
     return active ? [active.id] : [1];
   });
 
   const toggle = (id: number) => {
+    if (collapsed) {
+      setOpenUnits((current) => current.includes(id) ? current : [...current, id]);
+      expand?.();
+      return;
+    }
     setOpenUnits((current) =>
       current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id]
     );
@@ -74,11 +98,13 @@ function Sidebar({ pathname, progress, close }: { pathname: string; progress: nu
         <div><strong>Computer Networks</strong><small>Yash Agarwal · Notes</small></div>
       </div>
       <p className="nav-label">Contents</p>
-      <Link className={`nav-row ${pathname === "/" ? "active" : ""}`} href="/" onClick={close}>
-        <span className="sidebar-topic-number">00</span><span>Overview</span>
+      <Link className={`nav-row ${pathname === "/" ? "active" : ""}`} href="/" onClick={close} title="Overview">
+        <span className="sidebar-icon"><Home size={18} /></span>
+        <span className="sidebar-topic-number">00</span><span className="sidebar-label-text">Overview</span>
       </Link>
-      <Link className={`nav-row ${pathname === "/topics/introduction" ? "active" : ""}`} href="/topics/introduction" onClick={close}>
-        <span className="sidebar-topic-number">01</span><span>Introduction</span>
+      <Link className={`nav-row ${pathname === "/topics/introduction" ? "active" : ""}`} href="/topics/introduction" onClick={close} title="Introduction">
+        <span className="sidebar-icon"><BookOpen size={18} /></span>
+        <span className="sidebar-topic-number">01</span><span className="sidebar-label-text">Introduction</span>
       </Link>
 
       <p className="nav-label nav-label-spaced">Course</p>
@@ -91,8 +117,10 @@ function Sidebar({ pathname, progress, close }: { pathname: string; progress: nu
               className={`unit-toggle ${active ? "active" : ""}`}
               onClick={() => toggle(unit.id)}
               aria-expanded={expanded}
+              title={`Unit ${unit.id}: ${unit.title}`}
             >
-              <span>
+              <span className="unit-collapsed-icon"><BookOpen size={18} /><small>{unit.id}</small></span>
+              <span className="unit-toggle-copy">
                 <small>Unit {unit.id}</small>
                 {unit.title}
               </span>
@@ -108,7 +136,7 @@ function Sidebar({ pathname, progress, close }: { pathname: string; progress: nu
                   transition={{ duration: 0.2 }}
                 >
                   <Link href={`/${unit.slug}`} onClick={close} className={pathname === `/${unit.slug}` ? "active" : ""}>
-                    <span className="sidebar-topic-number">00</span><span>Unit overview</span>
+                    <span className="sidebar-topic-number">00</span><span className="sidebar-label-text">Unit overview</span>
                   </Link>
                   {unit.topics.map((entry, index) => (
                     <Link
@@ -118,7 +146,7 @@ function Sidebar({ pathname, progress, close }: { pathname: string; progress: nu
                       key={entry.slug}
                     >
                       <span className="sidebar-topic-number">{String(index + 1).padStart(2, "0")}</span>
-                      <span>{entry.title}</span>
+                      <span className="sidebar-label-text">{entry.title}</span>
                     </Link>
                   ))}
                 </motion.div>
@@ -129,16 +157,19 @@ function Sidebar({ pathname, progress, close }: { pathname: string; progress: nu
       })}
 
       <p className="nav-label nav-label-spaced">Reference</p>
-      {quickLinks.map(({ href, label }) => (
-        <Link className={`nav-row ${pathname === href ? "active" : ""}`} href={href} onClick={close} key={href}>
-          <span>{label}</span>
+      {quickLinks.map(({ href, label, icon: Icon }) => (
+        <Link className={`nav-row ${pathname === href ? "active" : ""}`} href={href} onClick={close} key={href} title={label}>
+          <span className="sidebar-icon"><Icon size={18} /></span>
+          <span className="sidebar-label-text">{label}</span>
         </Link>
       ))}
-      <Link className={`nav-row ${pathname === "/quiz" ? "active" : ""}`} href="/quiz" onClick={close}>
-        <span>Unit Quizzes</span>
+      <Link className={`nav-row ${pathname === "/quiz" ? "active" : ""}`} href="/quiz" onClick={close} title="Unit Quizzes">
+        <span className="sidebar-icon"><ListChecks size={18} /></span>
+        <span className="sidebar-label-text">Unit Quizzes</span>
       </Link>
-      <Link className={`nav-row ${pathname === "/flashcards" ? "active" : ""}`} href="/flashcards" onClick={close}>
-        <span>Flashcards</span>
+      <Link className={`nav-row ${pathname === "/flashcards" ? "active" : ""}`} href="/flashcards" onClick={close} title="Flashcards">
+        <span className="sidebar-icon"><FileText size={18} /></span>
+        <span className="sidebar-label-text">Flashcards</span>
       </Link>
       <div className="sidebar-footer-note"><span>56 structured topics</span><span>{progress}% page read</span></div>
     </nav>
@@ -170,6 +201,7 @@ function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void })
     window.localStorage.setItem("cn-recent-searches", JSON.stringify(next));
     setRecent(next);
     onClose();
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     router.push(href);
   };
 
@@ -267,6 +299,7 @@ export function SiteShell({ children, showSidebar = true, toc, currentSlug, minu
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [progress, setProgress] = useState(0);
   const [bookmarked, setBookmarked] = useState(false);
   const [complete, setComplete] = useState(false);
@@ -275,6 +308,10 @@ export function SiteShell({ children, showSidebar = true, toc, currentSlug, minu
     const savedTheme = window.localStorage.getItem("cn-theme") as "light" | "dark" | null;
     const preferred = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     setTheme(savedTheme ?? preferred);
+  }, []);
+
+  useEffect(() => {
+    setSidebarCollapsed(window.localStorage.getItem("cn-sidebar-collapsed") === "true");
   }, []);
 
   useEffect(() => {
@@ -291,6 +328,12 @@ export function SiteShell({ children, showSidebar = true, toc, currentSlug, minu
     const viewed: string[] = JSON.parse(window.localStorage.getItem("cn-recently-viewed") ?? "[]");
     window.localStorage.setItem("cn-recently-viewed", JSON.stringify([currentSlug, ...viewed.filter((item) => item !== currentSlug)].slice(0, 8)));
   }, [currentSlug]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    setMenuOpen(false);
+    setProgress(0);
+  }, [pathname]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -333,12 +376,30 @@ export function SiteShell({ children, showSidebar = true, toc, currentSlug, minu
     setComplete(next.includes(currentSlug));
   };
 
+  const toggleSidebar = () => {
+    setSidebarCollapsed((current) => {
+      const next = !current;
+      window.localStorage.setItem("cn-sidebar-collapsed", String(next));
+      return next;
+    });
+  };
+
+  const expandSidebar = () => {
+    window.localStorage.setItem("cn-sidebar-collapsed", "false");
+    setSidebarCollapsed(false);
+  };
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${showSidebar && sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       <div className="scroll-progress" style={{ width: `${progress}%` }} />
       <header className="site-header">
         <div className="header-left">
           {showSidebar && <button className="mobile-menu icon-button" onClick={() => setMenuOpen(true)} aria-label="Open navigation"><Menu size={20} /></button>}
+          {showSidebar && (
+            <button className="desktop-sidebar-toggle icon-button" onClick={toggleSidebar} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>
+              {sidebarCollapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
+            </button>
+          )}
           <Brand />
         </div>
         <button className="search-trigger" onClick={() => setSearchOpen(true)}>
@@ -352,7 +413,11 @@ export function SiteShell({ children, showSidebar = true, toc, currentSlug, minu
         </div>
       </header>
 
-      {showSidebar && <aside className="left-sidebar"><Sidebar pathname={pathname} progress={progress} /></aside>}
+      {showSidebar && (
+        <aside className="left-sidebar">
+          <Sidebar pathname={pathname} progress={progress} collapsed={sidebarCollapsed} expand={expandSidebar} />
+        </aside>
+      )}
       <>
         {menuOpen && (
           <motion.div className="mobile-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={() => setMenuOpen(false)}>
