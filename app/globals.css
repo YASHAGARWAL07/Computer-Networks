@@ -751,6 +751,121 @@ body { background: var(--bg); color: var(--text); }
 .related-plain span { font-size: 10.5px; }
 .prev-next strong { font-family: var(--paper-font); }
 
+/* Larger desktop reading scale; tablet and mobile retain their current sizing. */
+@media (min-width: 981px) {
+  :root { --header-h: 72px; --left-w: 304px; --right-w: 248px; }
+  body { font-size: 17px; }
+
+  .site-header { padding-inline: 28px; gap: 30px; }
+  .brand-monogram { width: 38px; height: 38px; font-size: 11px; }
+  .brand-copy strong { font-size: 17px; }
+  .brand-copy small { font-size: 8.5px; }
+  .search-trigger { height: 44px; }
+  .search-trigger span { font-size: 14px; }
+  .icon-button { width: 42px; height: 42px; }
+
+  .left-sidebar { padding: 29px 18px 40px; }
+  .sidebar-identity { grid-template-columns: 42px 1fr; margin-bottom: 31px; }
+  .sidebar-identity > span { width: 42px; height: 42px; font-size: 12px; }
+  .sidebar-identity strong { font-size: 16px; }
+  .sidebar-identity small { font-size: 9px; }
+  .nav-label { font-size: 9px; }
+  .nav-row { min-height: 43px; font-size: 13px; }
+  .sidebar-topic-number { width: 27px; flex-basis: 27px; font-size: 9px; }
+  .unit-toggle { min-height: 52px; }
+  .unit-toggle > span:nth-child(1) { font-size: 14px; }
+  .unit-toggle small { font-size: 8.5px; }
+  .topic-links a { min-height: 38px; font-size: 12px; }
+  .sidebar-footer-note { font-size: 9px; }
+
+  .reading-aside { padding: 36px 22px; }
+  .reading-meta { font-size: 9.5px; }
+  .toc p { font-size: 15px; }
+  .toc a { padding-block: 7px; font-size: 11px; }
+
+  .home-simple { width: min(1080px, calc(100% - 72px)); padding-top: 116px; }
+  .home-intro { padding: 78px 75px 80px; }
+  .home-kicker { font-size: 10px; }
+  .home-intro h1 { font-size: clamp(58px, 6vw, 76px); }
+  .home-intro p { font-size: 19px; }
+  .primary-button, .secondary-button, .ghost-button { min-height: 49px; padding-inline: 21px; font-size: 14px; }
+  .home-section-heading h2 { font-size: 32px; }
+  .home-section-heading p { font-size: 12px; }
+  .home-unit-row { min-height: 132px; }
+  .home-unit-row > span:first-child, .home-unit-row > span:last-child { font-size: 10px; }
+  .home-unit-row h3 { font-size: 21px; }
+  .home-unit-row p { font-size: 13px; }
+  .simple-roadmap li { min-height: 100px; }
+  .simple-roadmap li > span { font-size: 10px; }
+  .simple-roadmap strong { font-size: 17px; }
+  .simple-roadmap p { font-size: 12.5px; }
+  .recent-topic-list strong { font-size: 16px; }
+  .recent-topic-list p { font-size: 11.5px; }
+  .recent-topic-list a > span { font-size: 9px; }
+  .simple-footer strong { font-size: 17px; }
+  .simple-footer p { font-size: 11px; }
+
+  .doc-page { width: min(100%, 980px); padding: 120px 58px 170px; }
+  .breadcrumbs { font-size: 11px; }
+  .chapter-heading { padding-block: 45px 52px !important; }
+  .chapter-badge { font-size: 10px; }
+  .chapter-badge > span { width: 34px; height: 34px; font-size: 9px; }
+  .personal-doc-page .doc-header h1 { font-size: clamp(54px, 5vw, 68px); }
+  .personal-doc-page .doc-header > p { font-size: 19px; }
+  .personal-doc-page .doc-meta { font-size: 9.5px; }
+  .personal-doc-page .content-section { padding-top: 66px; }
+  .prose-section > h2 { font-size: 31px; }
+  .note-definition { padding: 25px 28px; }
+  .note-definition > span, .note-example > span { font-size: 9.5px; }
+  .note-definition p { font-size: 19px; }
+  .note-overview p { font-size: 18px; }
+  .note-concept { min-height: 132px; grid-template-columns: 49px 1fr; padding-block: 25px; }
+  .note-concept > span { font-size: 10px; }
+  .note-concept h3 { font-size: 20px; }
+  .note-concept p { font-size: 17px; }
+  .note-working li { min-height: 88px; padding-left: 62px; }
+  .note-working li > span { width: 38px; height: 38px; font-size: 9px; }
+  .note-working li:not(:last-child)::after { left: 18px; top: 39px; }
+  .note-working p { font-size: 17px; }
+  .note-flow { min-height: 205px; padding: 40px 31px; }
+  .note-flow-item > span { width: 128px; min-height: 82px; font-size: 13.5px; }
+  .note-flow-item > i { width: 39px; font-size: 17px; }
+  .note-diagram figcaption { padding: 16px 20px; font-size: 11px; }
+  .note-example { padding: 27px 29px; }
+  .note-example h3 { font-size: 21px; }
+  .note-example p { font-size: 17px; }
+  .note-code > div { min-height: 43px; }
+  .note-code > div > span, .note-code button { font-size: 9px; }
+  .note-code pre { padding: 22px; font-size: 12px; }
+  .note-table { font-size: 13px; }
+  .note-table th { padding: 14px 16px; font-size: 9.5px; }
+  .note-table td { padding: 15px 16px; }
+  .note-table td:first-child { font-size: 14px; }
+  .note-important li { min-height: 78px; font-size: 16px; }
+  .note-qa article { padding-block: 28px; }
+  .note-qa h3 { font-size: 20px; }
+  .note-qa h3 span, .note-qa p strong { font-size: 9.5px; }
+  .note-qa p { font-size: 16.5px; }
+  .note-summary { padding: 28px 29px; }
+  .note-summary p { font-size: 18px; }
+  .related-plain a { min-height: 84px; padding-block: 15px; }
+  .related-plain strong { font-size: 16px; }
+  .related-plain span { font-size: 12px; }
+  .prev-next small { font-size: 9px; }
+  .prev-next strong { font-size: 13px; }
+  .floating-tools button { min-height: 38px; font-size: 10.5px; }
+
+  .section-page { width: min(100%, 1040px); padding: 140px 55px 150px; }
+  .section-page-header > span { font-size: 10px; }
+  .section-page-header h1 { font-size: clamp(48px, 5vw, 60px); }
+  .section-page-header p { font-size: 17px; }
+  .chapter-list > a { min-height: 92px; }
+  .chapter-index { font-size: 10px; }
+  .chapter-list strong { font-size: 14px; }
+  .chapter-list p { font-size: 11.5px; }
+  .chapter-list a > small { font-size: 9px; }
+}
+
 @media (max-width: 1180px) {
   :root { --left-w: 270px; --right-w: 210px; }
   .site-header { grid-template-columns: var(--left-w) minmax(240px, 440px) 1fr; }
